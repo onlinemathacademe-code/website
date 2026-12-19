@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exercise 3.2 Solutions - Custom PDF Builder</title>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            startup: {
+                typeset: true
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        :root {
+            --line-height: 1.65;
+            --font-size: 15px;
+            --card-gap: 16px;
+            --card-padding: 14px 18px;
+            --page-margin: 12mm;
+            --font-weight: 400;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #e2e8f0;
+            margin: 0;
+            padding: 0;
+            color: #0f172a;
+        }
+
+        /* Control Panel Toolbar */
+        .toolbar {
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            background: #1e293b;
+            color: #f8fafc;
+            padding: 12px 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .toolbar-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            align-items: center;
+        }
+
+        .control-item {
+            display: flex;
+            flex-direction: column;
+            font-size: 12px;
+            background: #334155;
+            padding: 6px 10px;
+            border-radius: 6px;
+        }
+
+        .control-item label {
+            margin-bottom: 4px;
+            font-weight: 600;
+            color: #cbd5e1;
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .control-item input[type="range"] {
+            width: 110px;
+            cursor: pointer;
+            accent-color: #38bdf8;
+        }
+
+        .btn {
+            border: none;
+            padding: 9px 15px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-pdf {
+            background-color: #dc2626;
+            color: #ffffff;
+            font-size: 14px;
+            padding: 10px 18px;
+        }
+
+        .btn-pdf:hover {
+            background-color: #b91c1c;
+        }
+
+        .btn-secondary {
+            background-color: #2563eb;
+            color: #ffffff;
+        }
+
+        .btn-secondary:hover {
+            background-color: #1d4ed8;
+        }
+
+        .btn-reset {
+            background-color: #475569;
+            color: #ffffff;
+        }
+
+        .btn-reset:hover {
+            background-color: #64748b;
+        }
+
+        .edit-hint {
+            background: #fef3c7;
+            color: #92400e;
+            text-align: center;
+            padding: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            border-bottom: 1px solid #fde68a;
+        }
+
+        /* Document Sheet */
+        .page-container {
+            max-width: 210mm;
+            min-height: 297mm;
+            margin: 20px auto;
+            background: #ffffff;
+            padding: var(--page-margin);
+            box-shadow: 0 5px 25px rgba(0, 0, 0, 0.12);
+            font-size: var(--font-size);
+            line-height: var(--line-height);
+            font-weight: var(--font-weight);
+        }
+
+        .doc-header {
+            text-align: center;
+            border-bottom: 3px solid #1d4ed8;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+
+        .doc-header h1 {
+            margin: 0;
+            color: #1d4ed8;
+            font-size: 1.65em;
+        }
+
+        .doc-header p {
+            margin: 4px 0 0;
+            color: #475569;
+            font-weight: 600;
+            font-size: 0.95em;
+        }
+
+        .section-banner {
+            background: #1d4ed8;
+            color: #ffffff;
+            padding: 8px 14px;
+            border-radius: 5px;
+            font-size: 1.15em;
+            font-weight: bold;
+            margin-top: 22px;
+            margin-bottom: 14px;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .questions-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: var(--card-gap);
+        }
+
+        .questions-grid.two-col {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .q-card {
+            border: 1px solid #cbd5e1;
+            border-left: 4px solid #1d4ed8;
+            border-radius: 5px;
+            padding: var(--card-padding);
+            background: #ffffff;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        .q-title {
+            font-weight: 700;
+            color: #0f172a;
+            border-bottom: 1px dashed #cbd5e1;
+            padding-bottom: 6px;
+            margin-bottom: 8px;
+            font-size: 1.05em;
+        }
+
+        .step {
+            margin: 5px 0;
+        }
+
+        .ans-box {
+            margin-top: 8px;
+            padding: 6px 10px;
+            background-color: #fef2f2;
+            border-left: 3px solid #dc2626;
+            color: #991b1b;
+            font-weight: 700;
+            border-radius: 3px;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        [contenteditable="true"]:focus {
+            outline: 2px dashed #2563eb;
+            background-color: #f8fafc;
+        }
+
+        /* Print / PDF Styles */
+        @media print {
+            body {
+                background: #ffffff;
+            }
+            .toolbar, .edit-hint {
+                display: none !important;
+            }
+            .page-container {
+                margin: 0;
+                padding: 0;
+                box-shadow: none;
+                max-width: 100%;
+                width: 100%;
+            }
+            @page {
+                size: A4;
+                margin: var(--page-margin);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Control Panel -->
+    <div class="toolbar">
+        <div class="toolbar-group">
+            <div class="control-item">
+                <label>Line Spacing: <span id="val-line">1.65</span></label>
+                <input type="range" id="ctrl-line" min="1.1" max="2.5" step="0.05" value="1.65">
+            </div>
+            <div class="control-item">
+                <label>Font Size: <span id="val-font">15px</span></label>
+                <input type="range" id="ctrl-font" min="11" max="22" step="0.5" value="15">
+            </div>
+            <div class="control-item">
+                <label>Card Gap: <span id="val-gap">16px</span></label>
+                <input type="range" id="ctrl-gap" min="4" max="35" step="1" value="16">
+            </div>
+            <div class="control-item">
+                <label>Page Margin: <span id="val-margin">12mm</span></label>
+                <input type="range" id="ctrl-margin" min="5" max="25" step="1" value="12">
+            </div>
+        </div>
+
+        <div class="toolbar-group">
+            <button class="btn btn-secondary" onclick="toggleColumns()">1 / 2 Columns</button>
+            <button class="btn btn-secondary" onclick="toggleBold()">Bold Text</button>
+            <button class="btn btn-reset" onclick="resetSettings()">Reset</button>
+            <button class="btn btn-pdf" onclick="window.print()">Save as PDF / Print</button>
+        </div>
+    </div>
+
+    <div class="edit-hint">
+        Tip: You can click anywhere on the text below to edit it directly before saving as PDF!
+    </div>
+
+    <!-- Main Printable Content -->
+    <div class="page-container" id="document-area" contenteditable="true">
+        <div class="doc-header">
+            <h1>Unit 3: Integration — Exercise 3.2</h1>
+            <p>Complete Step-by-Step Solutions (Questions 1 & 2)</p>
+        </div>
+
+        <div class="section-banner">Question 1: Evaluate the following integrals</div>
+
+        <div class="questions-grid" id="grid-q1">
+            <div class="q-card">
+                <div class="q-title">(i) $\displaystyle \int \frac{ax + b}{\sqrt{ax^2 + 2bx + c}} \, dx$</div>
+                <div class="step">Let $u = ax^2 + 2bx + c \implies du = (2ax + 2b)\,dx = 2(ax + b)\,dx \implies (ax + b)\,dx = \frac{1}{2}\,du$</div>
+                <div class="step">$$= \int \frac{1}{\sqrt{u}} \cdot \frac{1}{2}\,du = \frac{1}{2} \int u^{-\frac{1}{2}}\,du = \frac{1}{2} \left(\frac{u^{\frac{1}{2}}}{\frac{1}{2}}\right) + C = \sqrt{u} + C$$</div>
+                <div class="ans-box">Answer: $\displaystyle \sqrt{ax^2 + 2bx + c} + C$</div>
+            </div>
+
+            <div class="q-card">
+                <div class="q-title">(ii) $\displaystyle \int x \sqrt{1 + \sqrt{x}} \, dx$</div>
+                <div class="step">Let $u = 1 + \sqrt{x} \implies \sqrt{x} = u - 1 \implies x = (u - 1)^2 \implies dx = 2(u - 1)\,du$</div>
+                <div class="step">$$= \int (u - 1)^2 \cdot \sqrt{u} \cdot 2(u - 1)\,du = 2 \int (u - 1)^3 u^{\frac{1}{2}}\,du$$</div>
+                <div class="step">$$= 2 \int (u^3 - 3u^2 + 3u - 1)u^{\frac{1}{2}}\,du = 2 \int \left(u^{\frac{7}{2}} - 3u^{\frac{5}{2}} + 3u^{\frac{3}{2}} - u^{\frac{1}{2}}\right)du$$</div>
+                <div class="step">$$= 2 \left[ \frac{2}{9}u^{\frac{9}{2}} - \frac{6}{7}u^{\frac{7}{2}} + \frac{6}{5}u^{\frac{5}{2}} - \frac{2}{3}u^{\frac{3}{2}} \right] + C$$</div>
+                <div class="ans-box">Answer: $\displaystyle \frac{4}{9}(1 + \sqrt{x})^{\frac{9}{2}} - \frac{12}{7}(1 + \sqrt{x})^{\frac{7}{2}} + \frac{12}{5}(1 + \sqrt{x})^{\frac{5}{2}} - \frac{4}{3}(1 + \sqrt{x})^{\frac{3}{2}} + C$</div>
+            </div>
+
+            <div class="q-card">
+                <div class="q-title">(iv) $\displaystyle \int \frac{x}{(a + bx)^3} \, dx$</div>
+                <div class="step">Let $u = a + bx \implies x = \frac{u - a}{b}$ and $du = b\,dx \implies dx = \frac{1}{b}\,du$</div>
+                <div class="step">$$= \int \frac{\frac{u - a}{b}}{u^3} \cdot \frac{1}{b}\,du = \frac{1}{b^2} \int \left(u^{-2} - a u^{-3}\right)du$$</div>
+                <div class="step">$$= \frac{1}{b^2} \left[ \frac{u^{-1}}{-1} - a \frac{u^{-2}}{-2} \right] + C = \frac{1}{b^2} \left[ \frac{a}{2u^2} - \frac{1}{u} \right] + C$$</div>
+                <div class="ans-box">Answer: $\displaystyle \frac{1}{b^2} \left[ \frac{a}{2(a + bx)^2} - \frac{1}{a + bx} \right] + C$</div>
+            </div>
+
+            <div class="q-card">
+                <div class="q-title">(vi) $\displaystyle \int \frac{1}{1 + \sqrt{2 + x}} \, dx$</div>
+                <div class="step">Let $u = \sqrt{2 + x} \implies u^2 = 2 + x \implies dx = 2u\,du$</div>
+                <div class="step">$$= \int \frac{2u}{1 + u}\,du = 2 \int \frac{(u + 1) - 1}{u + 1}\,du = 2 \int \left(1 - \frac{1}{u + 1}\right)du = 2\left(u - \ln|u + 1|\right) + C$$</div>
+                <div class="ans-box">Answer: $\displaystyle 2\sqrt{2 + x} - 2\ln\left(1 + \sqrt{2 + x}\right) + C$</div>
+            </div>
+
+            <div class="q-card">
+                <div class="q-title">(vii) $\displaystyle \int \frac{\sec^2 x}{\tan x \cdot \ln(\tan x)} \, dx$</div>
+                <div class="step">Let $u = \ln(\tan x) \implies du = \frac{\sec^2 x}{\tan x}\,dx$</div>
+                <div class="step">$$= \int \frac{1}{u}\,du = \ln|u| + C$$</div>
+                <div class="ans-box">Answer: $\displaystyle \ln\left|\ln(\tan x)\right| + C$</div>
+            </div>
+
+            <div class="q-card">
+                <div class="q-title">(ix) $\displaystyle \int \frac{\sin 2x}{\sqrt{1 + \sin^2 x}} \, dx$</div>
+                <div class="step">Let $u = 1 + \sin^2 x \implies du = 2\sin x \cos x\,dx = \sin 2x\,dx$</div>
+                <div class="step">$$= \int u^{-\frac{1}{2}}\,du = \frac{u^{\frac{1}{2}}}{\frac{1}{2}} + C = 2\sqrt{u} + C$$</div>
+                <div class="ans-box">Answer: $\displaystyle 2\sqrt{1 + \sin^2 x} + C$</div>
+            </div>
+
+            <div class="q-card">
+                <div class="q-title">(x) $\displaystyle \int \frac{\ln(\sin x)}{\tan x} \, dx$</div>
+                <div class="step">Rewrite $\frac{1}{\tan x} = \cot x = \frac{\cos x}{\sin x}$. Let $u = \ln(\sin x) \implies du = \cot x\,dx$:</div>
+                <div class="step">$$= \int \ln(\sin x) \cdot \cot x \, dx = \int u\,du = \frac{u^2}{2} + C$$</div>
+                <div class="ans-box">Answer: $\displaystyle \frac{1}{2}\left[\ln(\sin x)\right]^2 + C$</div>
+            </div>
+
+            <div class="q-card">
+                <div class="q-title">(xi) $\displaystyle \int \frac{e^{2x}}{(2 + e^{2x})^2} \, dx$</div>
+                <div class="step">Let $u = 2 + e^{2x} \implies du = 2e^{2x}\,dx \implies e^{2x}\,dx = \frac{1}{2}\,du$</div>
+                <div class="step">$$= \frac{1}{2} \int u^{-2}\,du = \frac{1}{2}\left(\frac{u^{-1}}{-1}\right) + C = -\frac{1}{2u} + C$$</div>
+                <div class="ans-box">Answer: $\displaystyle -\frac{1}{2(2 + e^{2x})} + C$</div>
+            </div>
+
+            <div class="q-card">
+                <div class="q-title">(xii) $\displaystyle \int \frac{e^{2x} - 1}{e^{2x} + 1} \, dx$</div>
+                <div class="step">Dividing numerator and denominator by $e^x$:</div>
+                <div class="step">$$= \int \frac{e^x - e^{-x}}{e^x + e^{-x}} \, dx$$</div>
+                <div class="step">Let $u = e^x + e^{-x} \implies du = (e^x - e^{-x})\,dx \implies \int \frac{1}{u}\,du = \ln|u| + C$</div>
+                <div class="ans-box">Answer: $\displaystyle \ln(e^x + e^{-x}) + C$</div>
+            </div>
+        </div>
+
+        <div class="section-banner">Question 2: Evaluate the following integrals</div>
+
+        <div class="questions-grid" id="grid-q2">
+            <div class="q-card">
+                <div class="q-title">(i) $\displaystyle \int \frac{e^x}{9 - e^{2x}} \, dx$</div>
+                <div class="step">Rewrite as $\displaystyle \int \frac{e^x}{3^2 - (e^x)^2}\,dx$. Let $u = e^x \implies du = e^x\,dx$:</div>
+                <div class="step">$$= \int \frac{1}{3^2 - u^2}\,du = \frac{1}{2(3)}\ln\left|\frac{3 + u}{3 - u}\right| + C$$</div>
+                <div class="ans-box">Answer: $\displaystyle \frac{1}{6}\ln\left|\frac{3 + e^x}{3 - e^x}\right| + C$</div>
+            </div>
+
+            <div class="q-card">
+                <div class="q-title">(ii) $\displaystyle \int \frac{\cos x}{\sin^2 x - 4} \, dx$</div>
+                <div class="step">Let $u = \sin x \implies du = \cos x\,dx$:</div>
+                <div class="step">$$= \int \frac{1}{u^2 - 2^2}\,du = \frac{1}{2(2)}\ln\left|\frac{u - 2}{u + 2}\right| + C$$</div>
+                <div class="ans-box">Answer: $\displaystyle \frac{1}{4}\ln\left|\frac{\sin x - 2}{\sin x + 2}\right| + C$</div>
+            </div>
+
+            <div class="q-card">
+                <div class="q-title">(iii) $\displaystyle \int \frac{e^x}{1 + e^{2x}} \, dx$</div>
+                <div class="step">Rewrite as $\displaystyle \int \frac{e^x}{1 + (e^x)^2}\,dx$. Let $u = e^x \implies du = e^x\,dx$:</div>
+                <div class="step">$$= \int \frac{1}{1 + u^2}\,du = \tan^{-1}(u) + C$$</div>
+                <div class="ans-box">Answer: $\displaystyle \tan^{-1}(e^x) + C$</div>
+            </div>
+
+            <div class="q-card">
+                <div class="q-title">(iv) $\displaystyle \int \frac{1}{x \sqrt{4 - (\ln x)^2}} \, dx$</div>
+                <div class="step">Let $u = \ln x \implies du = \frac{1}{x}\,dx$:</div>
+                <div class="step">$$= \int \frac{1}{\sqrt{2^2 - u^2}}\,du = \sin^{-1}\left(\frac{u}{2}\right) + C$$</div>
+                <div class="ans-box">Answer: $\displaystyle \sin^{-1}\left(\frac{\ln x}{2}\right) + C$</div>
+            </div>
+
+            <div class="q-card">
+                <div class="q-title">(vi) $\displaystyle \int \frac{1}{x \sqrt{3x^2 - 12}} \, dx$</div>
+                <div class="step">Factor out $\sqrt{3}$ from the square root:</div>
+                <div class="step">$$= \frac{1}{\sqrt{3}} \int \frac{1}{x \sqrt{x^2 - 2^2}}\,dx = \frac{1}{\sqrt{3}} \cdot \frac{1}{2}\sec^{-1}\left(\frac{x}{2}\right) + C$$</div>
+                <div class="ans-box">Answer: $\displaystyle \frac{1}{2\sqrt{3}}\sec^{-1}\left(\frac{x}{2}\right) + C$</div>
+            </div>
+
+            <div class="q-card">
+                <div class="q-title">(vii) $\displaystyle \int \frac{x^2}{x^2 + a^2} \, dx$</div>
+                <div class="step">Add and subtract $a^2$ in the numerator:</div>
+                <div class="step">$$= \int \frac{(x^2 + a^2) - a^2}{x^2 + a^2}\,dx = \int \left(1 - \frac{a^2}{x^2 + a^2}\right)dx = x - a^2 \left(\frac{1}{a}\tan^{-1}\left(\frac{x}{a}\right)\right) + C$$</div>
+                <div class="ans-box">Answer: $\displaystyle x - a\tan^{-1}\left(\frac{x}{a}\right) + C$</div>
+            </div>
+
+            <div class="q-card">
+                <div class="q-title">(viii) $\displaystyle \int \frac{1}{x \left[1 + (\ln x)^2\right]} \, dx$</div>
+                <div class="step">Let $u = \ln x \implies du = \frac{1}{x}\,dx$:</div>
+                <div class="step">$$= \int \frac{1}{1 + u^2}\,du = \tan^{-1}(u) + C$$</div>
+                <div class="ans-box">Answer: $\displaystyle \tan^{-1}(\ln x) + C$</div>
+            </div>
+
+            <div class="q-card">
+                <div class="q-title">(x) $\displaystyle \int \frac{1}{(1 + x^2)^{\frac{3}{2}}} \, dx$</div>
+                <div class="step">Let $x = \tan\theta \implies dx = \sec^2\theta\,d\theta$:</div>
+                <div class="step">$$= \int \frac{\sec^2\theta}{(1 + \tan^2\theta)^{\frac{3}{2}}}\,d\theta = \int \frac{\sec^2\theta}{\sec^3\theta}\,d\theta = \int \cos\theta\,d\theta = \sin\theta + C$$</div>
+                <div class="step">Since $\tan\theta = \frac{x}{1} \implies \sin\theta = \frac{x}{\sqrt{1 + x^2}}$:</div>
+                <div class="ans-box">Answer: $\displaystyle \frac{x}{\sqrt{1 + x^2}} + C$</div>
+            </div>
+
+            <div class="q-card">
+                <div class="q-title">(xii) $\displaystyle \int \sqrt{\frac{1 + x}{1 - x}} \, dx$</div>
+                <div class="step">Multiply numerator and denominator by $\sqrt{1 + x}$:</div>
+                <div class="step">$$= \int \frac{1 + x}{\sqrt{1 - x^2}}\,dx = \int \frac{1}{\sqrt{1 - x^2}}\,dx + \int \frac{x}{\sqrt{1 - x^2}}\,dx$$</div>
+                <div class="step">$$= \sin^{-1}(x) - \frac{1}{2} \int (1 - x^2)^{-\frac{1}{2}}(-2x)\,dx = \sin^{-1}(x) - \sqrt{1 - x^2} + C$$</div>
+                <div class="ans-box">Answer: $\displaystyle \sin^{-1}(x) - \sqrt{1 - x^2} + C$</div>
+            </div>
+
+            <div class="q-card">
+                <div class="q-title">(xv) $\displaystyle \int \frac{1}{\sqrt{x^2 + 2x + 10}} \, dx$</div>
+                <div class="step">Complete the square in the denominator: $x^2 + 2x + 10 = (x + 1)^2 + 3^2$</div>
+                <div class="step">$$= \int \frac{1}{\sqrt{(x + 1)^2 + 3^2}}\,dx = \ln\left|(x + 1) + \sqrt{(x + 1)^2 + 9}\right| + C$$</div>
+                <div class="ans-box">Answer: $\displaystyle \ln\left|x + 1 + \sqrt{x^2 + 2x + 10}\right| + C$</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const root = document.documentElement;
+
+        // Sliders
+        const ctrlLine = document.getElementById('ctrl-line');
+        const ctrlFont = document.getElementById('ctrl-font');
+        const ctrlGap = document.getElementById('ctrl-gap');
+        const ctrlMargin = document.getElementById('ctrl-margin');
+
+        ctrlLine.addEventListener('input', (e) => {
+            root.style.setProperty('--line-height', e.target.value);
+            document.getElementById('val-line').textContent = e.target.value;
+        });
+
+        ctrlFont.addEventListener('input', (e) => {
+            root.style.setProperty('--font-size', e.target.value + 'px');
+            document.getElementById('val-font').textContent = e.target.value + 'px';
+        });
+
+        ctrlGap.addEventListener('input', (e) => {
+            root.style.setProperty('--card-gap', e.target.value + 'px');
+            document.getElementById('val-gap').textContent = e.target.value + 'px';
+        });
+
+        ctrlMargin.addEventListener('input', (e) => {
+            root.style.setProperty('--page-margin', e.target.value + 'mm');
+            document.getElementById('val-margin').textContent = e.target.value + 'mm';
+        });
+
+        // Toggle 1 / 2 Columns
+        let isTwoCol = false;
+        function toggleColumns() {
+            isTwoCol = !isTwoCol;
+            document.getElementById('grid-q1').classList.toggle('two-col', isTwoCol);
+            document.getElementById('grid-q2').classList.toggle('two-col', isTwoCol);
+        }
+
+        // Toggle Bold
+        let isBold = false;
+        function toggleBold() {
+            isBold = !isBold;
+            root.style.setProperty('--font-weight', isBold ? '600' : '400');
+        }
+
+        // Reset Settings
+        function resetSettings() {
+            ctrlLine.value = 1.65;
+            ctrlFont.value = 15;
+            ctrlGap.value = 16;
+            ctrlMargin.value = 12;
+
+            root.style.setProperty('--line-height', '1.65');
+            root.style.setProperty('--font-size', '15px');
+            root.style.setProperty('--card-gap', '16px');
+            root.style.setProperty('--page-margin', '12mm');
+            root.style.setProperty('--font-weight', '400');
+
+            document.getElementById('val-line').textContent = '1.65';
+            document.getElementById('val-font').textContent = '15px';
+            document.getElementById('val-gap').textContent = '16px';
+            document.getElementById('val-margin').textContent = '12mm';
+
+            isTwoCol = false;
+            isBold = false;
+            document.getElementById('grid-q1').classList.remove('two-col');
+            document.getElementById('grid-q2').classList.remove('two-col');
+        }
+    </script>
+</body>
+</html>
